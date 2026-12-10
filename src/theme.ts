@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 
 export type Theme = {
   base: string; frameBorder: string; shadow: string; dot: string;
@@ -48,11 +48,11 @@ export function escapeXml(s: string) {
 }
 
 // GitHub serves README images through camo, which blocks external font requests, so the fonts are inlined.
-const require = createRequire(import.meta.url);
+// Each import.meta.resolve takes a literal path so Vercel's file tracing bundles the font files.
 const FONT_FILES = {
-  sora700: ["Sora", 700, "@fontsource/sora/files/sora-latin-700-normal.woff2"],
-  mono500: ["JetBrains Mono", 500, "@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff2"],
-  mono700: ["JetBrains Mono", 700, "@fontsource/jetbrains-mono/files/jetbrains-mono-latin-700-normal.woff2"],
+  sora700: ["Sora", 700, () => import.meta.resolve("@fontsource/sora/files/sora-latin-700-normal.woff2")],
+  mono500: ["JetBrains Mono", 500, () => import.meta.resolve("@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff2")],
+  mono700: ["JetBrains Mono", 700, () => import.meta.resolve("@fontsource/jetbrains-mono/files/jetbrains-mono-latin-700-normal.woff2")],
 } as const;
 export type FontKey = keyof typeof FONT_FILES;
 const fontCss = new Map<FontKey, string>();
@@ -60,7 +60,7 @@ function fontFace(key: FontKey) {
   let css = fontCss.get(key);
   if (!css) {
     const [family, weight, file] = FONT_FILES[key];
-    const b64 = readFileSync(require.resolve(file)).toString("base64");
+    const b64 = readFileSync(fileURLToPath(file())).toString("base64");
     css = `@font-face { font-family: '${family}'; font-weight: ${weight}; src: url(data:font/woff2;base64,${b64}) format('woff2'); }`;
     fontCss.set(key, css);
   }
